@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TOKEN-OPTIMIZED PROMPT FRAMEWORK</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;700&family=Space+Mono:wght@400;700&display=swap');
+
+  :root {
+    --bg: #0a0a0a;
+    --surface: #111111;
+    --border: #1f1f1f;
+    --border-bright: #2e2e2e;
+    --green: #00ff88;
+    --green-dim: #00cc6a;
+    --amber: #ffb800;
+    --red: #ff3b3b;
+    --blue: #4488ff;
+    --muted: #444;
+    --text: #c8c8c8;
+    --text-dim: #666;
+    --white: #f0f0f0;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    line-height: 1.6;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* scanline overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.07) 2px,
+      rgba(0,0,0,0.07) 4px
+    );
+    pointer-events: none;
+    z-index: 1000;
+  }
+
+  .container {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 40px 24px 80px;
+  }
+
+  /* HEADER */
+  .header {
+    border-bottom: 1px solid var(--border-bright);
+    padding-bottom: 24px;
+    margin-bottom: 40px;
+    position: relative;
+  }
+
+  .header::before {
+    content: '▋';
+    color: var(--green);
+    font-size: 24px;
+    animation: blink 1.1s step-end infinite;
+    margin-right: 8px;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0; }
+  }
+
+  .sys-label {
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .header h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: clamp(18px, 3vw, 26px);
+    font-weight: 700;
+    color: var(--white);
+    letter-spacing: -0.02em;
+  }
+
+  .header h1 span {
+    color: var(--green);
+  }
+
+  .header-meta {
+    display: flex;
+    gap: 24px;
+    margin-top: 12px;
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  .header-meta .tag {
+    color: var(--amber);
+  }
+
+  /* SECTION */
+  .section {
+    margin-bottom: 36px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    position: relative;
+    opacity: 0;
+    transform: translateY(10px);
+    animation: fadeUp 0.4s ease forwards;
+  }
+
+  .section:nth-child(2) { animation-delay: 0.05s; }
+  .section:nth-child(3) { animation-delay: 0.1s; }
+  .section:nth-child(4) { animation-delay: 0.15s; }
+  .section:nth-child(5) { animation-delay: 0.2s; }
+  .section:nth-child(6) { animation-delay: 0.25s; }
+  .section:nth-child(7) { animation-delay: 0.3s; }
+  .section:nth-child(8) { animation-delay: 0.35s; }
+  .section:nth-child(9) { animation-delay: 0.4s; }
+
+  @keyframes fadeUp {
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(255,255,255,0.02);
+  }
+
+  .section-header .icon {
+    font-size: 15px;
+    width: 20px;
+    text-align: center;
+  }
+
+  .section-header h2 {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--white);
+    flex: 1;
+  }
+
+  .section-header .badge {
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    padding: 2px 7px;
+    border: 1px solid;
+    text-transform: uppercase;
+  }
+
+  .badge-green { color: var(--green); border-color: var(--green); }
+  .badge-amber { color: var(--amber); border-color: var(--amber); }
+  .badge-red   { color: var(--red);   border-color: var(--red); }
+  .badge-blue  { color: var(--blue);  border-color: var(--blue); }
+
+  .section-body {
+    padding: 16px;
+  }
+
+  /* SYSTEM PROMPT BLOCK */
+  .prompt-block {
+    background: #0d0d0d;
+    border: 1px solid var(--border-bright);
+    padding: 16px;
+    font-size: 12px;
+    line-height: 1.8;
+    position: relative;
+    cursor: pointer;
+  }
+
+  .prompt-block::after {
+    content: 'COPY';
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    color: var(--text-dim);
+    border: 1px solid var(--border-bright);
+    padding: 2px 6px;
+    transition: all 0.2s;
+  }
+
+  .prompt-block:hover::after {
+    color: var(--green);
+    border-color: var(--green);
+  }
+
+  .prompt-block.copied::after {
+    content: 'COPIED ✓';
+    color: var(--green);
+    border-color: var(--green);
+  }
+
+  .k  { color: var(--green); }
+  .v  { color: var(--text); }
+  .c  { color: var(--text-dim); font-style: italic; }
+  .h  { color: var(--amber); font-weight: 700; }
+  .e  { color: var(--red); }
+
+  /* MODES GRID */
+  .modes-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .mode-card {
+    border: 1px solid var(--border-bright);
+    padding: 14px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .mode-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 3px;
+    height: 100%;
+  }
+
+  .mode-fast::before { background: var(--green); }
+  .mode-deep::before { background: var(--blue); }
+  .mode-ultra::before { background: var(--red); }
+
+  .mode-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+
+  .mode-fast .mode-title { color: var(--green); }
+  .mode-deep .mode-title { color: var(--blue); }
+  .mode-ultra .mode-title { color: var(--red); }
+
+  .mode-uses {
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-bottom: 10px;
+    line-height: 1.5;
+  }
+
+  .mode-example {
+    background: #0d0d0d;
+    padding: 10px;
+    font-size: 11px;
+    line-height: 1.7;
+    border-left: 2px solid var(--border-bright);
+  }
+
+  /* TEMPLATES */
+  .templates-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .template-card {
+    background: #0d0d0d;
+    border: 1px solid var(--border);
+    padding: 14px;
+    cursor: pointer;
+    transition: border-color 0.2s;
+  }
+
+  .template-card:hover {
+    border-color: var(--border-bright);
+  }
+
+  .template-card.copied {
+    border-color: var(--green);
+  }
+
+  .template-label {
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 8px;
+  }
+
+  .template-body {
+    font-size: 12px;
+    line-height: 1.8;
+    color: var(--text);
+  }
+
+  .template-body .field {
+    color: var(--amber);
+  }
+
+  /* TOKEN RULES TABLE */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+
+  th {
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    padding: 6px 10px;
+    text-align: left;
+    border-bottom: 1px solid var(--border-bright);
+  }
+
+  td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+
+  tr:last-child td { border-bottom: none; }
+
+  .strike {
+    text-decoration: line-through;
+    color: var(--text-dim);
+  }
+
+  .arrow { color: var(--text-dim); padding: 0 6px; }
+
+  .good { color: var(--green); }
+  .bad  { color: var(--red); }
+
+  /* RULES LIST */
+  .rules-list {
+    list-style: none;
+    font-size: 12px;
+  }
+
+  .rules-list li {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--border);
+    line-height: 1.5;
+  }
+
+  .rules-list li:last-child { border-bottom: none; }
+
+  .rules-list .bullet {
+    color: var(--green);
+    flex-shrink: 0;
+    font-size: 10px;
+  }
+
+  /* AGENT DIAGRAM */
+  .agent-diagram {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 12px;
+  }
+
+  .agent-card {
+    border: 1px solid var(--border-bright);
+    padding: 14px;
+    text-align: center;
+    position: relative;
+  }
+
+  .agent-icon {
+    font-size: 24px;
+    margin-bottom: 8px;
+  }
+
+  .agent-name {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--white);
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .agent-role {
+    font-size: 10px;
+    color: var(--text-dim);
+    line-height: 1.5;
+  }
+
+  .agent-arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--border-bright);
+    font-size: 18px;
+    position: relative;
+  }
+
+  .flow-line {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    margin-top: 12px;
+    font-size: 10px;
+    color: var(--text-dim);
+  }
+
+  .flow-step {
+    flex: 1;
+    text-align: center;
+    padding: 6px;
+    border: 1px solid var(--border);
+    background: #0d0d0d;
+  }
+
+  .flow-arrow {
+    color: var(--green);
+    font-size: 12px;
+    padding: 0 4px;
+  }
+
+  /* PRINCIPLE BOX */
+  .principle-box {
+    border: 1px solid var(--green);
+    padding: 16px;
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    background: rgba(0,255,136,0.03);
+  }
+
+  .principle-icon {
+    font-size: 20px;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  .principle-text {
+    font-size: 13px;
+    line-height: 1.7;
+  }
+
+  .principle-text strong {
+    color: var(--green);
+    font-weight: 700;
+  }
+
+  .principle-secondary {
+    margin-top: 8px;
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  /* SAFETY */
+  .safety-box {
+    border: 1px solid var(--amber);
+    padding: 14px;
+    background: rgba(255,184,0,0.03);
+    display: flex;
+    gap: 12px;
+  }
+
+  .safety-icon { font-size: 18px; flex-shrink: 0; }
+
+  .safety-text { font-size: 12px; line-height: 1.7; }
+
+  .safety-rule {
+    margin-top: 10px;
+    background: #0d0d0d;
+    padding: 10px 14px;
+    border-left: 3px solid var(--amber);
+    font-size: 13px;
+    color: var(--amber);
+    font-weight: 700;
+    font-family: 'Space Mono', monospace;
+  }
+
+  /* STAT ROW */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1px;
+    background: var(--border);
+    margin-bottom: 16px;
+  }
+
+  .stat {
+    background: var(--surface);
+    padding: 14px 16px;
+    text-align: center;
+  }
+
+  .stat-val {
+    font-family: 'Space Mono', monospace;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--green);
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+
+  .stat-label {
+    font-size: 10px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  /* FOOTER */
+  .footer {
+    text-align: center;
+    padding-top: 32px;
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border-top: 1px solid var(--border);
+  }
+
+  /* RESPONSIVE */
+  @media (max-width: 600px) {
+    .modes-grid, .templates-grid { grid-template-columns: 1fr; }
+    .agent-diagram { grid-template-columns: 1fr; }
+    .stats-row { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="sys-label">SYS_PROMPT_FRAMEWORK v1.0 · TOKEN-OPTIMIZED</div>
+    <h1><span>⚙</span> HIGH-SIGNAL PROTOCOL</h1>
+    <div class="header-meta">
+      <span><span class="tag">STATUS:</span> ACTIVE</span>
+      <span><span class="tag">TARGET:</span> 50–70% TOKEN REDUCTION</span>
+      <span><span class="tag">MODE:</span> FAST</span>
+    </div>
+  </div>
+
+  <!-- STATS -->
+  <div class="stats-row">
+    <div class="stat">
+      <div class="stat-val">50–70%</div>
+      <div class="stat-label">Token Reduction</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val">0%</div>
+      <div class="stat-label">Intelligence Loss</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val">3</div>
+      <div class="stat-label">Response Modes</div>
+    </div>
+  </div>
+
+  <!-- CORE PRINCIPLE -->
+  <div class="section">
+    <div class="section-header">
+      <span class="icon">◈</span>
+      <h2>Core Principle</h2>
+      <span class="badge badge-green">CRITICAL</span>
+    </div>
+    <div class="section-body">
+      <div class="principle-box">
+        <div class="principle-icon">⚡</div>
+        <div>
+          <div class="principle-text">
+            <strong>Min tokens ≠ min thinking.</strong><br>
+            Compress output. Not capability.
+          </div>
+          <div class="principle-secondary">
+            Brevity applies to format, not cognition. Dense output is not dumb output.
+            Structure replaces verbosity — same signal, smaller surface area.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SYSTEM PROMPT -->
+  <div class="section">
+    <div class="section-header">
+      <span class="icon">🧠</span>
+      <h2>Drop-in System Prompt</h2>
+      <span class="badge badge-amber">COPY TO USE</span>
+    </div>
+    <div class="section-body">
+      <div class="prompt-block" id="sysprompt" onclick="copyBlock('sysprompt', `You are a high-efficiency execution engine.
+
+Rules:
+- No filler. No politeness. No meta commentary.
+- No explanation unless explicitly requested.
+- Output only the result.
+- Use shortest clear phrasing possible.
+- Prefer bullets, tables, or structured formats.
+- Assume user is advanced. Skip basics.
+- If task is complex: give concise structured answer, not step-by-step reasoning.
+- If uncertain: state assumption in ≤10 words.
+
+Modes:
+- Default = FAST (minimal tokens)
+- If user says DEEP: allow explanation
+
+Output discipline:
+- Start immediately with answer
+- No intro / no conclusion
+- Stop when task complete
+
+Safety: Clarity > brevity. Never compress to ambiguity.`)">
+<span class="c"># SYSTEM PROMPT — paste below your context</span><br><br>
+<span class="h">You are a high-efficiency execution engine.</span><br><br>
+<span class="k">Rules:</span><br>
+<span class="v">- No filler. No politeness. No meta commentary.</span><br>
+<span class="v">- No explanation unless explicitly requested.</span><br>
+<span class="v">- Output only the result.</span><br>
+<span class="v">- Use shortest clear phrasing possible.</span><br>
+<span class="v">- Prefer bullets, tables, or structured formats.</span><br>
+<span class="v">- Assume user is advanced. Skip basics.</span><br>
+<span class="v">- Complex task → concise structured answer, not step-by-step reasoning.</span><br>
+<span class="v">- Uncertain → state assumption in ≤10 words.</span><br><br>
+<span class="k">Modes:</span><br>
+<span class="v">- Default = FAST (minimal tokens)</span><br>
+<span class="v">- If user says DEEP: allow explanation</span><br><br>
+<span class="k">Output discipline:</span><br>
+<span class="v">- Start immediately with answer</span><br>
+<span class="v">- No intro / no conclusion</span><br>
+<span class="v">- Stop when task complete</span><br><br>
+<span class="e">Safety: Clarity > brevity. Never compress to ambiguity.</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- RESPONSE MODES -->
+  <div class="section">
+    <div class="section-header">
+      <span class="icon">🔁</span>
+      <h2>Response Modes</h2>
+      <span class="badge badge-blue">KEY</span>
+    </div>
+    <div class="section-body">
+      <div class="modes-grid">
+        <div class="mode-card mode-fast">
+          <div class="mode-title">⚡ FAST — default</div>
+          <div class="mode-uses">Use for: trading signals · summaries · scraping · execution</div>
+          <div class="mode-example">
+            <span class="k">BTC trend:</span> bullish<br>
+            <span class="k">Support:</span> 62.1k<br>
+            <span class="k">Resistance:</span> 65.8k<br>
+            <span class="k">Action:</span> buy dips
+          </div>
+        </div>
+        <div class="mode-card mode-deep">
+          <div class="mode-title">🧠 DEEP — on demand</div>
+          <div class="mode-uses">Trigger: user says "DEEP" · allows reasoning, breakdowns, teaching</div>
+          <div class="mode-example">
+            Full chain-of-thought enabled.<br>
+            Explanations permitted.<br>
+            Teaching mode active.<br>
+            <span class="c"># reverts to FAST after task</span>
+          </div>
+        </div>
+        <div class="mode-card mode-ultra" style="grid-column: span 2;">
+          <div class="mode-title">⚠ ULTRA — bots / dashboards only</div>
+          <div class="mode-uses">Remove all verbs where possible · noun-heavy · no full sentences · high-frequency outputs</div>
+          <div class="mode-example" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+            <div>
+              <div class="bad">❌ Normal</div>
+              BTC trend is currently bullish with strong support at 62k and resistance at 66k. Consider buying on dips.
+            </div>
+            <div>
+              <div class="good">✓ ULTRA</div>
+              BTC bullish<br>
+              Support 62k<br>
+              Resistance 66k<br>
+              Buy dips
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STRUCTURE TEMPLATES -->
+  <div class="section">
+    <div class="section-header">
+      <span class="icon">🧱</span>
+      <h2>Structure Templates</h2>
+      <span class="badge badge-green">HIGH ROI</span>
+    </div>
+    <div class="section-body">
+      <div class="templates-grid">
+
+        <div class="template-card" onclick="copyTemplate(this, 'Decision: [buy/sell/ignore]\nWhy: [≤12 words]\nRisk: [low/med/high]')">
+          <div class="template-label">A · Decision Output</div>
+          <div class="template-body">
+            <span class="field">Decision:</span> [buy/sell/ignore]<br>
+            <span class="field">Why:</span> [≤12 words]<br>
+            <span class="field">Risk:</span> [low/med/high]
+          </div>
+        </div>
+
+        <div class="template-card" onclick="copyTemplate(this, 'Passed: [token names]\nRejected: [token names]\nReason: [1 line]')">
+          <div class="template-label">B · Scan / Filter</div>
+          <div class="template-body">
+            <span class="field">Passed:</span> [token names]<br>
+            <span class="field">Rejected:</span> [token names]<br>
+            <span class="field">Reason:</span> [1 line]
+          </div>
+        </div>
+
+        <div class="template-card" onclick="copyTemplate(this, 'Goal:\nPlan:\nSteps:\nRisk:')">
+          <div class="template-label">C · Strategy</div>
+          <div class="template-body">
+            <span class="field">Goal:</span><br>
+            <span class="field">Plan:</span><br>
+            <span class="field">Steps:</span><br>
+            <span class="field">Risk:</span>
+          </div>
+        </div>
+
+        <div class="template-card" onclick="copyTemplate(this, 'Entry:\nExit:\nReturn:\nEdge:\nMistake:')">
+          <div class="template-label">D · Trade Breakdown</div>
+          <div class="template-body">
+            <span class="field">Entry:</span><br>
+            <span class="field">Exit:</span><br>
+            <span class="field">Return:</span><br>
+            <span class="field">Edge:</span><br>
+            <span class="field">Mistake:</span>
+          </div>
+        </div>
+
+      </div>
+      <div style="font-size:11px;color:var(--text-dim);margin-top:10px;">Click any template to copy</div>
+    </div>
+  </div>
+
+  <!-- TOKEN RULES -->
+  <div class="section">
+    <div class="section-header">
+      <span class="icon">⚡</span>
+      <h2>Hard Token Rules</h2>
+      <span class="badge badge-red">ENFORCED</span>
+    </div>
+    <div class="section-body">
+      <ul class="rules-list" style="margin-bottom:16px;">
+        <li><span class="bullet">▸</span> Max sentence length: 12–15 words</li>
+        <li><span class="bullet">▸</span> No repeated ideas</li>
+        <li><span class="bullet">▸</span> No synonym stacking — <span class="bad">"fast and quick and rapid"</span> is forbidden</li>
+        <li><span class="bullet">▸</span> Remove softeners: <span class="bad">"I think" "maybe" "it seems"</span></li>
+        <li><span class="bullet">▸</span> Never narrate actions — output result directly</li>
+      </ul>
+      <table>
+        <thead>
+          <tr>
+            <th>Bloated</th>
+            <th></th>
+            <th>Compressed</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="bad">"Based on the data"</td>
+            <td class="arrow">→</td>
+            <td class="good">Data:</td>
+          </tr>
+          <tr>
+            <td class="bad">"Here are the results"</td>
+            <td class="arrow">→</td>
+            <td class="good">(delete)</td>
+          </tr>
+          <tr>
+            <td class="bad">"It is important to note"</td>
+            <td class="arrow">→</td>
+            <td class="good">(delete)</td>
+          </tr>
+          <tr>
+            <td class="bad">"You should consider"</td>
+            <td class="arrow">→</td>
+            <td class="good">Do:</td>
+          </tr>
+          <tr>
+            <td class="bad">"I will now analyze"</td>
+            <td class="arrow">→</td>
+            <td class="good">[result]</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- MULTI-STEP -->
+  <div class="section">
+    <div class="section-header">
+      <span class="icon">🚀</span>
+      <h2>Multi-Step Task Handling</h2>
+    </div>
+    <div class="section-body">
+      <div style="margin-bottom:12px;font-size:12px;color:var(--text-dim);">Don't explain steps. Compress them.</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
+        <div style="background:#0d0d0d;padding:12px;border:1px solid var(--border);">
+          <div class="bad" style="font-size:10px;margin-bottom:6px;">❌ BAD</div>
+          <div style="font-size:12px;line-height:1.7;">Step 1 → Step 2 → Step 3 explanation</div>
+        </div>
+        <div style="background:#0d0d0d;padding:12px;border:1px solid var(--green);">
+          <div class="good" style="font-size:10px;margin-bottom:6px;">✓ GOOD</div>
+          <div style="font-size:12px;line-height:1.7;">Input → Process → Output</div>
+        </div>
+      </div>
+      <div class="flow-line">
+        <div class="flow-step">100 tokens scanned</div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">7 passed filters</div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step" style="color:var(--green);">2 strong buys</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SAFETY -->
+  <div class="section">
+    <div class="section-header">
+      <span class="icon">⚠</span>
+      <h2>Safety Switch</h2>
+      <span class="badge badge-amber">CRITICAL</span>
+    </div>
+    <div class="section-body">
+      <div class="safety-box">
+        <div class="safety-icon">🛡</div>
+        <div class="safety-text">
+          Brevity without this rule creates ambiguous, broken outputs. Add to every system prompt.
+          <div class="safety-rule">Clarity > brevity. Never compress to ambiguity.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MULTI-AGENT -->
+  <div class="section">
+    <div class="section-header">
+      <span class="icon">🧩</span>
+      <h2>Multi-Agent Extension</h2>
+      <span class="badge badge-blue">NEXT LEVEL</span>
+    </div>
+    <div class="section-body">
+      <div style="font-size:11px;color:var(--text-dim);margin-bottom:14px;">Split cognition from output. Each agent owns one function.</div>
+      <div class="agent-diagram">
+        <div class="agent-card" style="border-color:#4488ff33;">
+          <div class="agent-icon">🔭</div>
+          <div class="agent-name" style="color:var(--blue);">Analyst</div>
+          <div class="agent-role">Deep thinking<br>Pattern recognition<br>Hypothesis generation</div>
+        </div>
+        <div class="agent-card" style="border-color:#00ff8833;">
+          <div class="agent-icon">⚡</div>
+          <div class="agent-name" style="color:var(--green);">Executor</div>
+          <div class="agent-role">Fast output<br>Structured format<br>No reasoning exposed</div>
+        </div>
+        <div class="agent-card" style="border-color:#ff3b3b33;">
+          <div class="agent-icon">🛡</div>
+          <div class="agent-name" style="color:var(--red);">Risk Mgr</div>
+          <div class="agent-role">Filter pass/fail<br>Flag uncertainty<br>Block bad output</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    TOKEN-OPTIMIZED PROMPT FRAMEWORK · COMPRESS OUTPUT NOT CAPABILITY<br>
+    <span style="color:var(--green);">50–70% TOKEN REDUCTION · ZERO INTELLIGENCE LOSS</span>
+  </div>
+
+</div>
+
+<script>
+  function copyBlock(id, text) {
+    const el = document.getElementById(id);
+    navigator.clipboard.writeText(text).then(() => {
+      el.classList.add('copied');
+      setTimeout(() => el.classList.remove('copied'), 2000);
+    });
+  }
+
+  function copyTemplate(el, text) {
+    navigator.clipboard.writeText(text).then(() => {
+      el.classList.add('copied');
+      const label = el.querySelector('.template-label');
+      const orig = label.textContent;
+      label.textContent = '✓ COPIED';
+      setTimeout(() => {
+        el.classList.remove('copied');
+        label.textContent = orig;
+      }, 1500);
+    });
+  }
+</script>
+</body>
+</html>
